@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+  <title>Collage Maker — Free Browser Photo Collage Tool</title>
+  <meta name="description" content="Create beautiful photo collages in your browser. Choose layouts, adjust gaps, shadows, borders and captions, then export a high-res PNG — no upload, no account, no server.">
+  <meta name="theme-color" content="#111111">
+
+  <!-- Open Graph -->
+  <meta property="og:type"        content="website">
+  <meta property="og:title"       content="Collage Maker — Free Browser Photo Collage Tool">
+  <meta property="og:description" content="Create beautiful photo collages in your browser. No upload, no account, no server.">
+  <meta property="og:image"       content="/og-image.png">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card"        content="summary_large_image">
+  <meta name="twitter:title"       content="Collage Maker — Free Browser Photo Collage Tool">
+  <meta name="twitter:description" content="Create beautiful photo collages in your browser. No upload, no account needed.">
+  <meta name="twitter:image"       content="/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     DESKTOP LAYOUT
+═══════════════════════════════════════ -->
+<div class="topbar d-only">
+  <span class="logo">COLLAGE/MAKER</span>
+  <div class="sep"></div>
+  <button class="btn btn-accent" onclick="document.getElementById('fi').click()">+ Add photos</button>
+  <input type="file" id="fi" accept="image/*" multiple style="display:none"
+         onchange="__App.loadFiles(this.files);this.value=''">
+  <button class="btn" id="repo-btn" onclick="__App.toggleRepoMode()">
+    Reposition <span class="mode-badge norm" id="mode-badge">OFF</span>
+  </button>
+  <div class="sep"></div>
+  <button class="btn btn-danger" onclick="__App.clearAll()">Clear all</button>
+  <div class="spacer"></div>
+  <select id="res" class="res-select">
+    <option value="1">Export 1x</option>
+    <option value="2" selected>Export 2x</option>
+    <option value="3">Export 3x</option>
+    <option value="4">Export 4x</option>
+  </select>
+  <button class="btn btn-accent" onclick="__App.exportPNG()">Export PNG</button>
+</div>
+
+<div class="shell d-only">
+  <div class="sidebar">
+    <div class="sb-lbl">Layouts</div>
+    <div class="lt-grid" id="lt-grid"></div>
+    <div class="sb-sec">
+      <span class="ctrl-lbl">Columns</span>
+      <div class="cr">
+        <input type="range" id="cols" min="1" max="6" value="3" step="1"
+               oninput="document.getElementById('cols-v').textContent=this.value;__App.render()">
+        <span id="cols-v">3</span>
+      </div>
+      <span class="ctrl-lbl">Gap</span>
+      <div class="cr">
+        <input type="range" id="gap" min="0" max="40" value="6" step="2"
+               oninput="document.getElementById('gap-v').textContent=this.value+'px';__App.render()">
+        <span id="gap-v">6px</span>
+      </div>
+      <span class="ctrl-lbl">Corner radius</span>
+      <div class="cr">
+        <input type="range" id="radius" min="0" max="40" value="0" step="2"
+               oninput="document.getElementById('radius-v').textContent=this.value+'px';__App.render()">
+        <span id="radius-v">0px</span>
+      </div>
+      <span class="ctrl-lbl">Background</span>
+      <div class="cr">
+        <input type="color" id="bg" value="#ffffff" onchange="__App.render()">
+        <span>fill</span>
+      </div>
+      <span class="ctrl-lbl">Last row</span>
+      <select id="lastrow" onchange="__App.render()">
+        <option value="center">Center</option>
+        <option value="stretch">Stretch</option>
+        <option value="left">Left-align</option>
+      </select>
+    </div>
+    <div class="sb-sec">
+      <span class="ctrl-lbl">Shadow</span>
+      <select id="shadow" onchange="__App.render()">
+        <option value="none">None</option>
+        <option value="soft">Soft</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <span class="ctrl-lbl">Border</span>
+      <select id="border" onchange="__App.render()">
+        <option value="none">None</option>
+        <option value="thin-white">Thin white</option>
+        <option value="thick-white">Thick white</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+    <div class="sb-sec">
+      <span class="ctrl-lbl">Captions</span>
+      <select id="cappos" onchange="__App.onCapPosChange()">
+        <option value="none">Off</option>
+        <option value="below">Below image</option>
+        <option value="overlay-bot">Overlay bottom</option>
+        <option value="overlay-top" selected>Overlay top</option>
+      </select>
+      <div id="cap-colors" style="display:none">
+        <div class="cr">
+          <input type="color" id="cap-tc" value="#ffffff" onchange="__App.render()">
+          <span>text</span>
+          <input type="color" id="cap-bc" value="#000000" onchange="__App.render()" style="margin-left:6px">
+          <span>bg</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="canvas-wrap" id="canvas-wrap-d">
+      <canvas id="cvs"></canvas>
+      <div class="drop-hint" id="drop-hint">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <rect x="4" y="4" width="32" height="32" rx="4" stroke="#888" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M20 13v14M13 20h14" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p>Drop images here or click Add photos</p>
+      </div>
+      <div class="repo-hint" id="repo-hint">Click a photo to select · drag to pan</div>
+      <div class="layout-toast" id="layout-toast"></div>
+    </div>
+    <div class="statusbar" id="statusbar">Ready</div>
+  </div>
+</div>
+
+<div class="tray-bar d-only" id="tray-bar-d">
+  <div class="tray-top">
+    <span class="tray-lbl">Photos</span>
+    <span class="tray-hint-txt">— drag to reorder · click to caption ·
+      <span style="color:#f87171">●</span> repositioned ·
+      <span style="color:#e8ff47">●</span> caption
+    </span>
+    <div class="spacer"></div>
+    <button class="tray-toggle" onclick="__App.toggleTray('d')" id="tray-toggle-d">▼</button>
+  </div>
+  <div class="tray-body" id="tray-body-d">
+    <div class="tray-scroll" id="tray">
+      <span class="no-photos" id="no-photos">No photos yet</span>
+    </div>
+  </div>
+</div>
+
+<div class="cap-bar cap-hidden" id="cap-bar" style="display:none">
+  <label>Caption</label>
+  <input type="text" id="cap-input" placeholder="Type caption for selected photo…"
+         oninput="__App.setCaption(this.value)">
+  <button class="btn" onclick="__App.deselect()">Done</button>
+</div>
+
+<!-- ═══════════════════════════════════════
+     MOBILE LAYOUT  (hidden on desktop)
+     Order: topnav → preview → layouts → controls → tray
+═══════════════════════════════════════ -->
+
+<!-- Mobile topbar: single row — Add | Move | [spacer] | trash | 2x | ↓PNG -->
+<div class="m-topbar m-only">
+
+  <button class="m-btn m-add" onclick="document.getElementById('m-fi').click()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M8 5v6M5 8h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Add
+  </button>
+  <input type="file" id="m-fi" accept="image/*" multiple style="display:none" onchange="__App.loadFiles(this.files);this.value=''">
+
+  <button class="m-btn m-move" id="m-repo-btn" onclick="__App.toggleRepoMode()">
+    <svg aria-hidden="true" focusable="false" role="img" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke-width="2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="1.25"><path stroke="none" d="M0 0h24v24H0z" fill="none"></path><path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5"></path><path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5"></path><path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5"></path><path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"></path></g></svg>
+    Move
+  </button>
+
+  <div style="flex:1"></div>
+
+  <button class="m-btn m-trash" onclick="__App.clearAll()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4l.5 9h5L11 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <select id="m-res" class="m-res-sel">
+    <option value="1">1x</option>
+    <option value="2" selected>2x</option>
+    <option value="3">3x</option>
+    <option value="4">4x</option>
+  </select>
+
+  <button class="m-btn m-export" onclick="__App.exportPNG()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v8M5 7l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    PNG
+  </button>
+
+</div>
+
+<!-- Mobile canvas preview -->
+<div class="m-preview m-only" id="m-canvas-wrap">
+  <canvas id="m-cvs" style="display:none"></canvas>
+  <div class="m-drop-hint" id="m-drop-hint">
+    <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+      <rect x="4" y="4" width="32" height="32" rx="4" stroke="#555" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M20 13v14M13 20h14" stroke="#555" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <p>Tap Add to get started</p>
+  </div>
+  <div class="m-repo-hint" id="m-repo-hint">Tap photo · drag to reposition</div>
+  <div class="layout-toast" id="m-layout-toast"></div>
+</div>
+
+<!-- Mobile layout strip: horizontal scroll, icon-only cards -->
+<div class="m-layout-strip m-only" id="m-layout-strip"></div>
+
+<!-- Mobile controls (always visible, no settings button) -->
+<div class="m-controls m-only">
+  <div class="m-ctrl-row">
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Cols</span>
+      <div class="m-cr">
+        <input type="range" id="m-cols" min="1" max="6" value="3" step="1"
+               oninput="document.getElementById('m-cols-v').textContent=this.value;sc('cols',this.value);__App.render()">
+        <span id="m-cols-v">3</span>
+      </div>
+    </div>
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Gap</span>
+      <div class="m-cr">
+        <input type="range" id="m-gap" min="0" max="40" value="6" step="2"
+               oninput="document.getElementById('m-gap-v').textContent=this.value;sc('gap',this.value);__App.render()">
+        <span id="m-gap-v">6</span>
+      </div>
+    </div>
+  </div>
+  <div class="m-ctrl-row">
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Radius</span>
+      <div class="m-cr">
+        <input type="range" id="m-radius" min="0" max="40" value="0" step="2"
+               oninput="document.getElementById('m-radius-v').textContent=this.value;sc('radius',this.value);__App.render()">
+        <span id="m-radius-v">0</span>
+      </div>
+    </div>
+    <div class="m-ctrl-group m-ctrl-inline">
+      <span class="m-ctrl-lbl">BG</span>
+      <input type="color" id="m-bg" value="#ffffff" onchange="sc('bg',this.value);__App.render()">
+      <span class="m-ctrl-lbl" style="margin-left:10px">Row</span>
+      <select id="m-lastrow" onchange="sc('lastrow',this.value);__App.render()" class="m-select-sm">
+        <option value="center">Ctr</option>
+        <option value="stretch">Str</option>
+        <option value="left">L</option>
+      </select>
+    </div>
+  </div>
+  <div class="m-ctrl-row">
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Shadow</span>
+      <select id="m-shadow" onchange="sc('shadow',this.value);__App.render()" class="m-select">
+        <option value="none">None</option>
+        <option value="soft">Soft</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Border</span>
+      <select id="m-border" onchange="sc('border',this.value);__App.render()" class="m-select">
+        <option value="none">None</option>
+        <option value="thin-white">Thin W</option>
+        <option value="thick-white">Thick W</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+  </div>
+  <div class="m-ctrl-row">
+    <div class="m-ctrl-group">
+      <span class="m-ctrl-lbl">Captions</span>
+      <select id="m-cappos" onchange="sc('cappos',this.value);__App.onCapPosChange()" class="m-select">
+        <option value="none">Off</option>
+        <option value="below">Below</option>
+        <option value="overlay-bot">Bot overlay</option>
+        <option value="overlay-top" selected>Top overlay</option>
+      </select>
+    </div>
+    <div class="m-ctrl-group m-ctrl-inline" id="m-cap-colors" style="display:none">
+      <input type="color" id="m-cap-tc" value="#ffffff" onchange="sc('cap-tc',this.value);__App.render()">
+      <span class="m-ctrl-lbl">txt</span>
+      <input type="color" id="m-cap-bc" value="#000000" onchange="sc('cap-bc',this.value);__App.render()" style="margin-left:6px">
+      <span class="m-ctrl-lbl">bg</span>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile tray -->
+<div class="m-tray m-only" id="m-tray-bar">
+  <div class="m-tray-top">
+    <span class="m-tray-lbl">Photos <span id="m-photo-count"></span></span>
+    <button class="tray-toggle" onclick="__App.toggleTray('m')" id="m-tray-toggle">▼</button>
+  </div>
+  <div class="tray-body" id="m-tray-body">
+    <div class="tray-scroll" id="m-tray">
+      <span class="no-photos" id="m-no-photos">No photos yet</span>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile caption editor -->
+<div class="cap-bar cap-hidden" id="m-cap-bar" style="display:none">
+  <label>Caption</label>
+  <input type="text" id="m-cap-input" placeholder="Type caption…"
+         oninput="__App.setCaption(this.value)">
+  <button class="btn" onclick="__App.deselect()">Done</button>
+</div>
+
+<!-- Mobile statusbar -->
+<div class="m-status m-only" id="m-statusbar">Ready</div>
+
+<script>
+/* sc = sync control value from mobile input → desktop hidden input
+   so Renderer.getOptions() always reads desktop element IDs           */
+function sc(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.value = val;
+}
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
