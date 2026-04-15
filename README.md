@@ -4,6 +4,8 @@ A free, client-side photo collage tool that runs entirely in your browser. No up
 
 **[collage-maker-bc6.pages.dev](https://collage-maker-bc6.pages.dev)**
 
+![Collage Maker Preview](public/og-image.jpg)
+
 ---
 
 ## Features
